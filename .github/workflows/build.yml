@@ -4,8 +4,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
@@ -15,19 +14,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup JDK 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Grant permission
-        run: chmod +x gradlew
+      - name: Extract project ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          ZIP=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP project tidak ditemukan"
+            exit 1
+          fi
+          mkdir extracted
+          unzip -q "$ZIP" -d extracted
+          ROOT=$(find extracted -name gradlew -type f | head -n 1 | xargs dirname)
+          if [ -z "$ROOT" ]; then
+            echo "gradlew tidak ditemukan dalam ZIP"
+            exit 1
+          fi
+          cp -a "$ROOT"/. .
+          chmod +x gradlew
 
       - name: Build APK
         run: ./gradlew assembleDebug
 
-      - name: Rename APK
+      - name: Prepare base.apk
         run: |
           mkdir -p output
           cp app/build/outputs/apk/debug/app-debug.apk output/base.apk
@@ -35,5 +50,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SAMZ-ROOM-WANGI-APK
+          name: SAMZ-ROOM-WANGI
           path: output/base.apk
